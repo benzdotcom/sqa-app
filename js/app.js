@@ -879,6 +879,14 @@
 
     // Desktop fallback: download the PDF and open WhatsApp directly with the summary
     doc.save(filename);
+    if (!navigator.onLine) {
+      showToast(
+        `Offline: PDF saved locally (${filename}). Share on WhatsApp once connected.`,
+        'info',
+        4800
+      );
+      return;
+    }
     const waUrl = `https://wa.me/?text=${encodeURIComponent(summaryText)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
     showToast(`Downloaded ${filename} and opened WhatsApp. Attach the PDF in chat.`, 'success', 4500);
@@ -1263,18 +1271,35 @@
     });
 
     // Online / Offline indicator
-    function updateNetworkStatus() {
+    let swOfflineReady = false;
+    function updateNetworkStatus(showOfflineToast = false) {
       const online = navigator.onLine;
       dom.networkStatusPill.classList.toggle('status-online', online);
       dom.networkStatusPill.classList.toggle('status-offline', !online);
-      dom.networkStatusPill.title = online ? 'Online' : 'Offline Mode (Local Draft Active)';
+      dom.networkStatusPill.title = online
+        ? swOfflineReady
+          ? 'Online • Ready for Offline Use'
+          : 'Online'
+        : 'Offline Mode — Form, Photos & PDF Export work without internet';
       dom.networkStatusPill.querySelector('.status-label').textContent = online
         ? 'Online'
         : 'Offline';
+      if (!online && showOfflineToast) {
+        showToast('Offline mode active — form, photos, and PDF export continue working.', 'info', 4000);
+      }
     }
-    window.addEventListener('online', updateNetworkStatus);
-    window.addEventListener('offline', updateNetworkStatus);
-    updateNetworkStatus();
+    window.addEventListener('online', () => updateNetworkStatus(false));
+    window.addEventListener('offline', () => updateNetworkStatus(true));
+    updateNetworkStatus(false);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then(() => {
+          swOfflineReady = true;
+          updateNetworkStatus(false);
+        })
+        .catch(() => {});
+    }
 
     // PWA Install Prompt
     window.addEventListener('beforeinstallprompt', (e) => {

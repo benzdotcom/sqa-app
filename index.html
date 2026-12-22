@@ -14,9 +14,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="./css/styles.css" />
-  <!-- Client-side A4 PDF Generation Libraries (cached by Service Worker for offline PWA use) -->
-  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <!-- Client-side A4 PDF Generation Libraries (bundled locally for 100% offline use) -->
+  <script defer src="./js/vendor/jspdf.umd.min.js"></script>
+  <script defer src="./js/vendor/jspdf.plugin.autotable.min.js"></script>
   <!-- Application Modules (classic scripts so file:// and HTTP both work seamlessly) -->
   <script defer src="./js/constants.js"></script>
   <script defer src="./js/company-logo.js"></script>
