@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b4f8c" />
+  <meta name="description" content="Safety Quality Assurance (SQA) field inspection web application with real-time safety scoring and A4 PDF report export." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SQA Inspect" />
+  <title>Safety Quality Assurance (SQA) Inspection</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <!-- Client-side A4 PDF Generation Libraries (cached by Service Worker for offline PWA use) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <!-- Application Modules (classic scripts so file:// and HTTP both work seamlessly) -->
+  <script defer src="./js/constants.js"></script>
+  <script defer src="./js/company-logo.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/pdf-export.js"></script>
+  <script defer src="./js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Corporate Header & Navigation -->
+    <header class="app-header" role="banner">
+      <div class="header-top container">
+        <div class="brand-group">
+          <div class="brand-logo brand-logo-company">
+            <img src="./icons/company-logo.png" alt="Sabah Electricity - Energising Our Future" class="company-logo-img" />
+          </div>
+          <div class="brand-text">
+            <div class="brand-title-row">
+              <h1>Safety Quality Assurance</h1>
+              <span class="badge-pill badge-sqa">SQA</span>
+              <span id="networkStatusPill" class="status-dot status-online" title="Online">
+                <span class="dot"></span>
+                <span class="status-label">Online</span>
+              </span>
+            </div>
+            <div class="brand-meta">
+              <span class="ref-chip">
+                <span class="ref-label">Ref:</span>
+                <strong id="headerRefDisplay">SQA-2026-000000</strong>
+              </span>
+              <span class="meta-sep" aria-hidden="true">&bull;</span>
+              <span id="draftStatusText" class="draft-status">Auto-save ready</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Global Action Toolbar -->
+        <div class="header-actions" role="toolbar" aria-label="Form Actions">
+          <button type="button" id="installPwaBtn" class="btn btn-ghost-light hidden" title="Install App">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            <span>Install</span>
+          </button>
+          <button type="button" id="saveDraftBtn" class="btn btn-outline-light" title="Save current inspection as local draft">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span>Save as Draft</span>
+          </button>
+          <button type="button" id="previewReportBtn" class="btn btn-outline-light" title="Preview A4 SQA Report">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>Preview Report</span>
+          </button>
+          <button type="button" id="exportPdfBtn" class="btn btn-accent" title="Export A4 PDF Report">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6m0 6l-3-3m3 3l3-3"/></svg>
+            <span>Export PDF</span>
+          </button>
+          <button type="button" id="shareWhatsAppBtn" class="btn btn-whatsapp" title="Share PDF Report on WhatsApp">
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.28-1.65a11.88 11.88 0 005.78 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zM12.07 21.8h-.01a9.87 9.87 0 01-5.04-1.38l-.36-.21-3.73.98.99-3.63-.24-.37a9.85 9.85 0 01-1.52-5.27c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 012.9 7c0 5.45-4.44 9.87-9.89 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
+            <span>WhatsApp</span>
+          </button>
+          <button type="button" id="resetFormBtn" class="btn btn-danger-ghost" title="Reset and start a new inspection form">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+            <span class="btn-label-reset">Reset / New Form</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Navigation -->
+      <nav class="tab-nav-wrapper" aria-label="Inspection Form Sections">
+        <div class="tab-nav container" role="tablist">
+          <button type="button" class="tab-btn active" role="tab" id="tabBtnHeader" aria-selected="true" aria-controls="panelHeader" data-tab="header">
+            <span class="tab-num">1</span>
+            <span class="tab-text">Header</span>
+            <span id="headerMissingDot" class="tab-indicator-dot hidden" title="Required fields pending"></span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tabBtnSections" aria-selected="false" aria-controls="panelSections" data-tab="sections">
+            <span class="tab-num">2</span>
+            <span class="tab-text">Sections <span class="tab-sub">(16 Items)</span></span>
+            <span id="tabSectionsCount" class="tab-badge">0/16</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tabBtnSummary" aria-selected="false" aria-controls="panelSummary" data-tab="summary">
+            <span class="tab-num">3</span>
+            <span class="tab-text">Summary</span>
+            <span id="tabScoreBadge" class="tab-badge score-neutral">0%</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tabBtnComments" aria-selected="false" aria-controls="panelComments" data-tab="comments">
+            <span class="tab-num">4</span>
+            <span class="tab-text">Comments &amp; Attachments</span>
+            <span id="tabPhotoCount" class="tab-badge">0</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="main-content container" id="mainContent">
+
+      <!-- TAB 1: HEADER -->
+      <section id="panelHeader" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnHeader">
+        <!-- Mandatory Reminder Banner -->
+        <div class="reminder-banner" role="alert">
+          <div class="reminder-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <div class="reminder-content">
+            <span class="reminder-tag">MANDATORY REMINDER</span>
+            <p class="reminder-text"><strong>Please ensure that the CSQA from the contractor has been reviewed</strong></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Inspection Header Information</h2>
+              <p class="card-subtitle">Complete site identification and inspection metadata. Fields marked with <span class="req-star">*</span> are required.</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <!-- Reference ID -->
+            <div class="form-field">
+              <label for="referenceId">Reference ID</label>
+              <div class="input-with-action">
+                <input type="text" id="referenceId" name="referenceId" placeholder="SQA-2026-000000" autocomplete="off" />
+                <button type="button" id="regenerateRefBtn" class="btn-icon-inline" title="Generate new Reference ID" aria-label="Generate new Reference ID">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+                </button>
+              </div>
+              <span class="field-hint">Auto-generated ID (editable by inspector)</span>
+            </div>
+
+            <!-- Date & Time -->
+            <div class="form-row-split">
+              <div class="form-field">
+                <label for="inspectionDate">Date <span class="req-star">*</span></label>
+                <div class="input-with-action">
+                  <input type="date" id="inspectionDate" name="date" required />
+                  <button type="button" id="openCalendarBtn" class="btn-icon-inline" title="Choose date from calendar" aria-label="Choose date from calendar">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                      <line x1="16" y1="2" x2="16" y2="6"/>
+                      <line x1="8" y1="2" x2="8" y2="6"/>
+                      <line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="inspectionTime">Time</label>
+                <div class="input-with-action">
+                  <input type="time" id="inspectionTime" name="time" />
+                  <button type="button" id="syncTimeNowBtn" class="btn-inline-action" title="Sync to current time" aria-label="Sync to current time">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <span>Now</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Division -->
+            <div class="form-field">
+              <label for="division">Division <span class="req-star">*</span></label>
+              <input type="text" id="division" name="division" list="divisionOptions" placeholder="Distribution" required autocomplete="off" />
+              <datalist id="divisionOptions">
+                <option value="Distribution"></option>
+                <option value="Transmission"></option>
+                <option value="Generation"></option>
+                <option value="Asset Management"></option>
+                <option value="Grid System Operator"></option>
+                <option value="Customer Service"></option>
+              </datalist>
+            </div>
+
+            <!-- Department -->
+            <div class="form-field">
+              <label for="department">Department <span class="req-star">*</span></label>
+              <input type="text" id="department" name="department" list="departmentOptions" placeholder="Project Delivery 2" required autocomplete="off" />
+              <datalist id="departmentOptions">
+                <option value="Project Delivery 2"></option>
+                <option value="Project Delivery 1"></option>
+                <option value="OPERATIONS &amp; MAINTENANCE"></option>
+                <option value="HEALTH, SAFETY &amp; ENVIRONMENT"></option>
+                <option value="SUBSTATION ENGINEERING"></option>
+                <option value="PROTECTION &amp; METERING"></option>
+              </datalist>
+            </div>
+
+            <!-- Unit / Team Work Name -->
+            <div class="form-field">
+              <label for="unitTeamName">Unit / Team Work Name</label>
+              <input type="text" id="unitTeamName" name="unitTeamName" placeholder="e.g., Construction Unit A / Team 2" autocomplete="off" />
+            </div>
+
+            <!-- Work scope -->
+            <div class="form-field">
+              <label for="workScope">Work scope</label>
+              <input type="text" id="workScope" name="workScope" placeholder="e.g., 11kV Cable Jointing &amp; Switching" autocomplete="off" />
+            </div>
+
+            <!-- Work Location -->
+            <div class="form-field form-field-full">
+              <label for="workLocation">Work Location</label>
+              <input type="text" id="workLocation" name="workLocation" placeholder="e.g., P/E Taman Industri, Kota Kinabalu" autocomplete="off" />
+              <span class="field-hint">Used automatically in the exported PDF filename</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Team Members Dynamic Card -->
+        <div class="card">
+          <div class="card-header card-header-row">
+            <div>
+              <h2>Team Member(s) <span class="req-star">*</span></h2>
+            </div>
+            <button type="button" id="addTeamMemberBtn" class="btn btn-primary btn-sm">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Add Member</span>
+            </button>
+          </div>
+          <div id="teamMembersList" class="team-list" aria-live="polite"></div>
+        </div>
+
+        <div class="step-footer">
+          <div></div>
+          <button type="button" class="btn btn-primary btn-lg" data-goto-tab="sections">
+            <span>Next: Sections (16 Items)</span>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: SECTIONS (16 ITEMS) -->
+      <section id="panelSections" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnSections">
+        <div class="sections-toolbar">
+          <div class="sections-toolbar-left">
+            <h2>Inspection Checklist (16 Items)</h2>
+            <p class="card-subtitle">Record Safe &amp; Unsafe behaviour counts, corrective actions, and remarks for each item.</p>
+          </div>
+          <div class="sections-toolbar-controls">
+            <div class="filter-group" role="group" aria-label="Filter inspection items">
+              <button type="button" class="filter-pill active" data-filter="all">All (16)</button>
+              <button type="button" class="filter-pill" data-filter="recorded">Recorded</button>
+              <button type="button" class="filter-pill" data-filter="unsafe">Unsafe &gt; 0</button>
+              <button type="button" class="filter-pill" data-filter="flagged">Flagged</button>
+            </div>
+            <button type="button" id="fillEmptyNaBtn" class="btn btn-outline-primary btn-sm" title="Set empty descriptions to N/A">
+              Fill Empty Descriptions "N/A"
+            </button>
+          </div>
+        </div>
+
+        <div id="sectionsContainer" class="sections-grid"></div>
+        <div id="sectionsEmptyFilter" class="empty-filter-state hidden">
+          <p>No inspection items match the selected filter.</p>
+          <button type="button" class="btn btn-outline-primary btn-sm" id="clearFilterBtn">Show All 16 Items</button>
+        </div>
+
+        <div class="step-footer">
+          <button type="button" class="btn btn-outline-secondary btn-lg" data-goto-tab="header">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Back: Header</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-lg" data-goto-tab="summary">
+            <span>Next: Summary</span>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: SUMMARY -->
+      <section id="panelSummary" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnSummary">
+        <div class="summary-header">
+          <h2>Safety Performance Summary</h2>
+          <p class="card-subtitle">Real-time totals calculated automatically from all 16 inspection items.</p>
+        </div>
+
+        <!-- Three Prominent Read-Only Metric Cards -->
+        <div class="metrics-grid">
+          <div class="metric-card metric-safe">
+            <div class="metric-top">
+              <span class="metric-label">Total Safe Behaviour</span>
+              <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </span>
+            </div>
+            <div id="summaryTotalSafe" class="metric-value">0</div>
+            <div class="metric-foot">Sum of Safe counts (Items 1&ndash;16)</div>
+          </div>
+
+          <div class="metric-card metric-unsafe">
+            <div class="metric-top">
+              <span class="metric-label">Total Unsafe Behaviour</span>
+              <span class="metric-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              </span>
+            </div>
+            <div id="summaryTotalUnsafe" class="metric-value">0</div>
+            <div class="metric-foot">Sum of Unsafe counts (Items 1&ndash;16)</div>
+          </div>
+
+          <div class="metric-card metric-score" id="summaryScoreCard">
+            <div class="metric-top">
+              <span class="metric-label">Score (%)</span>
+              <span id="summaryScoreBadge" class="score-badge score-neutral">No Entries</span>
+            </div>
+            <div id="summaryScoreValue" class="metric-value">0%</div>
+            <div class="metric-foot">Safe &divide; (Safe + Unsafe) &times; 100</div>
+          </div>
+        </div>
+
+        <!-- Ratio Progress Bar & Compliance Thresholds -->
+        <div class="card">
+          <div class="ratio-header">
+            <span class="ratio-title">Safe vs. Unsafe Behaviour Distribution</span>
+            <span id="ratioTotalObservations" class="ratio-meta">0 total observations</span>
+          </div>
+          <div class="progress-track" aria-label="Safety Score Progress">
+            <div id="progressSafeBar" class="progress-safe" style="width: 0%"></div>
+            <div id="progressUnsafeBar" class="progress-unsafe" style="width: 0%"></div>
+          </div>
+          <div class="threshold-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-green"></span> 100% Compliant</span>
+            <span class="legend-item"><span class="legend-swatch swatch-red"></span> &lt; 100% Critical / Action Required</span>
+          </div>
+
+          <div class="secondary-stats">
+            <div class="mini-stat">
+              <span class="mini-stat-label">Items Assessed</span>
+              <strong id="statItemsAssessed">0 / 16</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">Immediate Corrections</span>
+              <strong id="statImmediateCount">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">Work Prohibition Notices</span>
+              <strong id="statProhibitionCount">0</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">Photo Attachments</span>
+              <strong id="statPhotoCount">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pre-Export Readiness Check -->
+        <div id="readinessCard" class="card readiness-card">
+          <div class="card-header card-header-row">
+            <div>
+              <h3>Report Readiness Check</h3>
+              <p id="readinessSubtitle" class="card-subtitle">Checking required header fields before report export.</p>
+            </div>
+            <button type="button" id="fixMissingHeaderBtn" class="btn btn-outline-primary btn-sm hidden" data-goto-tab="header">
+              Complete Header Fields
+            </button>
+          </div>
+          <ul id="readinessList" class="readiness-list"></ul>
+        </div>
+
+        <!-- Live Item Breakdown Table -->
+        <div class="card">
+          <div class="card-header">
+            <h3>16-Item Inspection Breakdown</h3>
+            <p class="card-subtitle">Click any row to edit that item in the Sections tab.</p>
+          </div>
+          <div class="table-responsive">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th class="col-no">No.</th>
+                  <th>Inspection Item</th>
+                  <th class="col-num">Safe</th>
+                  <th class="col-num">Unsafe</th>
+                  <th class="col-flag">Immediate Correction</th>
+                  <th class="col-flag">Work Prohibition Notice</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody id="summaryTableBody"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="2"><strong>Total</strong></td>
+                  <td class="col-num"><strong id="tableTotalSafe">0</strong></td>
+                  <td class="col-num"><strong id="tableTotalUnsafe">0</strong></td>
+                  <td class="col-flag"><strong id="tableTotalIC">0</strong></td>
+                  <td class="col-flag"><strong id="tableTotalWPN">0</strong></td>
+                  <td id="tableScoreFoot"><strong>Score: 0%</strong></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="step-footer">
+          <button type="button" class="btn btn-outline-secondary btn-lg" data-goto-tab="sections">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Back: Sections</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-lg" data-goto-tab="comments">
+            <span>Next: Comments &amp; Attachments</span>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 4: COMMENTS & ATTACHMENTS -->
+      <section id="panelComments" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnComments">
+        <div class="card">
+          <div class="card-header">
+            <h2>General Comments / Observations</h2>
+            <p class="card-subtitle">Document overall site conditions, positive safety practices, or corrective follow-up actions.</p>
+          </div>
+          <div class="form-field">
+            <label for="generalComments" class="sr-only">General Comments / Observations</label>
+            <textarea id="generalComments" rows="6" placeholder="Enter overall site safety observations, contractor compliance remarks, or recommended actions..."></textarea>
+            <div class="textarea-meta">
+              <span id="commentsCharCount">0 characters</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header card-header-row">
+            <div>
+              <h2>Photo Attachments</h2>
+              <p class="card-subtitle">Attach site evidence photos. Images are automatically optimized for fast PDF export and arranged in a 2-column grid.</p>
+            </div>
+            <span id="photoCounterLabel" class="badge-pill badge-neutral">0 photos</span>
+          </div>
+
+          <div id="photoDropZone" class="upload-dropzone" tabindex="0" role="button" aria-label="Upload site photos">
+            <div class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>
+            </div>
+            <p class="upload-title">Tap to upload site photos or drag &amp; drop here</p>
+            <p class="upload-subtitle">Supports JPG, PNG, WebP &bull; Multiple photos allowed</p>
+            <div class="upload-buttons">
+              <label for="photoFileInput" class="btn btn-primary btn-sm">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Choose Photos</span>
+              </label>
+              <label for="photoCameraInput" class="btn btn-outline-primary btn-sm">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>Take Photo</span>
+              </label>
+            </div>
+            <input type="file" id="photoFileInput" accept="image/*" multiple class="sr-only" />
+            <input type="file" id="photoCameraInput" accept="image/*" capture="environment" class="sr-only" />
+          </div>
+
+          <div id="photoPreviewGrid" class="photo-grid" aria-live="polite"></div>
+        </div>
+
+        <div class="step-footer">
+          <button type="button" class="btn btn-outline-secondary btn-lg" data-goto-tab="summary">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Back: Summary</span>
+          </button>
+          <div class="step-footer-actions">
+            <button type="button" id="footerPreviewBtn" class="btn btn-outline-primary btn-lg">Preview Report</button>
+            <button type="button" id="footerExportBtn" class="btn btn-primary btn-lg">Export A4 PDF</button>
+            <button type="button" id="footerWhatsAppBtn" class="btn btn-whatsapp btn-lg">
+              <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.28-1.65a11.88 11.88 0 005.78 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zM12.07 21.8h-.01a9.87 9.87 0 01-5.04-1.38l-.36-.21-3.73.98.99-3.63-.24-.37a9.85 9.85 0 01-1.52-5.27c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 012.9 7c0 5.45-4.44 9.87-9.89 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
+              <span>Share on WhatsApp</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="app-footer" role="contentinfo">
+        This app was developed by <strong>Penzi</strong>
+      </footer>
+    </main>
+
+    <!-- Sticky Bottom Live Summary Bar -->
+    <aside class="sticky-summary-bar" aria-label="Live Inspection Totals">
+      <div class="sticky-summary-inner container">
+        <div class="sticky-metrics">
+          <div class="sticky-metric">
+            <span class="sticky-label">Safe</span>
+            <strong id="stickySafe" class="sticky-val val-safe">0</strong>
+          </div>
+          <div class="sticky-divider" aria-hidden="true"></div>
+          <div class="sticky-metric">
+            <span class="sticky-label">Unsafe</span>
+            <strong id="stickyUnsafe" class="sticky-val val-unsafe">0</strong>
+          </div>
+          <div class="sticky-divider" aria-hidden="true"></div>
+          <div class="sticky-metric sticky-metric-score">
+            <span class="sticky-label">Score</span>
+            <span id="stickyScoreBadge" class="score-badge score-neutral">0%</span>
+          </div>
+        </div>
+        <div class="sticky-quick-actions">
+          <button type="button" id="stickySaveBtn" class="btn btn-outline-secondary btn-sm">Draft</button>
+          <button type="button" id="stickyPreviewBtn" class="btn btn-outline-primary btn-sm">Preview</button>
+          <button type="button" id="stickyExportBtn" class="btn btn-primary btn-sm">Export PDF</button>
+          <button type="button" id="stickyWhatsAppBtn" class="btn btn-whatsapp btn-sm" title="Share PDF on WhatsApp" aria-label="Share PDF on WhatsApp">
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.28-1.65a11.88 11.88 0 005.78 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zM12.07 21.8h-.01a9.87 9.87 0 01-5.04-1.38l-.36-.21-3.73.98.99-3.63-.24-.37a9.85 9.85 0 01-1.52-5.27c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 012.9 7c0 5.45-4.44 9.87-9.89 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
+            <span class="sticky-wa-label">WhatsApp</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Report Preview Modal -->
+  <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="previewModalTitle">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="previewModalTitle">A4 Report Preview</h2>
+          <p id="previewFilenameHint" class="modal-subtitle">SQA_Report_Site_YYYY-MM-DD.pdf</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="previewWhatsAppBtn" class="btn btn-whatsapp btn-sm" title="Share PDF on WhatsApp">
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.28-1.65a11.88 11.88 0 005.78 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zM12.07 21.8h-.01a9.87 9.87 0 01-5.04-1.38l-.36-.21-3.73.98.99-3.63-.24-.37a9.85 9.85 0 01-1.52-5.27c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 012.9 7c0 5.45-4.44 9.87-9.89 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>
+            <span>WhatsApp</span>
+          </button>
+          <button type="button" id="previewExportPdfBtn" class="btn btn-primary btn-sm">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6m0 6l-3-3m3 3l3-3"/></svg>
+            <span>Export PDF</span>
+          </button>
+          <button type="button" id="closePreviewModalBtn" class="btn-modal-close" aria-label="Close preview">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body preview-scroll-body">
+        <div id="previewWarningBanner" class="preview-warning hidden"></div>
+        <div id="previewReportSheet" class="a4-preview-sheet"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset / New Form Confirmation Modal -->
+  <div id="resetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2 id="resetModalTitle">Reset / Start New Form?</h2>
+        <button type="button" id="closeResetModalBtn" class="btn-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>This will clear all entered header details, 16 inspection items, comments, and attached photos, and generate a fresh Reference ID.</p>
+        <p class="text-muted-sm">Make sure you have exported your PDF report before resetting.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelResetBtn" class="btn btn-outline-secondary">Cancel</button>
+        <button type="button" id="confirmResetBtn" class="btn btn-danger">Yes, Reset Form</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="lightboxModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Photo Preview">
+    <div class="modal-dialog modal-lg lightbox-dialog">
+      <div class="modal-header">
+        <h2 id="lightboxCaption">Photo Preview</h2>
+        <button type="button" id="closeLightboxBtn" class="btn-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body lightbox-body">
+        <img id="lightboxImage" src="" alt="Full-size inspection photo" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "Safety Quality Assurance (SQA) Inspection",
+  "short_name": "SQA Inspect",
+  "description": "Mobile-friendly Safety Quality Assurance field inspection form with automatic safety scoring and A4 PDF report export.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0b4f8c",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

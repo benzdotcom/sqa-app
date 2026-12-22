@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b4f8c"/>
+      <stop offset="100%" stop-color="#07345e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <path d="M256 108 L374 152 V246 C374 322 322 384 256 408 C190 384 138 322 138 246 V152 Z" fill="#ffffff" stroke="#38bdf8" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M204 256 L240 292 L314 208" fill="none" stroke="#0b4f8c" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="256" y="362" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="36" fill="#0b4f8c" letter-spacing="2">SQA</text>
+</svg>
