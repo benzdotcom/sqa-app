@@ -10,6 +10,3 @@ A clean, modern, mobile-friendly, PWA-ready Safety Quality Assurance (SQA) field
 
 ## Running Locally
 - Open `index.html` directly in any modern browser, or serve the folder over HTTP/HTTPS (e.g., GitHub Pages) for full PWA offline & install features.
-
----
-*This app was developed by Penzi*
